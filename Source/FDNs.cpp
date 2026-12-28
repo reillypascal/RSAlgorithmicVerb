@@ -148,9 +148,10 @@ void GeneralizedFDN::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
         osc.setParameters(lfoParameters);
     }
 
-    // set delay times
-    for (size_t i = 0; i < delayCount; ++i)
-        delays[i].setDelay(delayTimes[i] * parameters.roomSize);
+    // Keep the stored parameters in the same range as the host controls.
+    const auto roomScale = scale(parameters.roomSize, 0.0f, 1.0f, 0.25f, 1.75f);
+    // The default depth (0.5) used to give a fixed excursion of 16 samples.
+    const auto modulationSamples = 32.0f * parameters.modDepth;
 
     // set damping
     for (auto& filt : dampingFilters)
@@ -212,7 +213,8 @@ void GeneralizedFDN::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
                     delayMod = lfoOutput.quadPhaseOutput_pos;
 
                 // load delay outputs into output matrix for scaling/feedback
-                delayOutputMatrix[channel][del] = delays[del].popSample(channel, delayTimes[del] + (16.0f * delayMod));
+                const auto delay = delayTimes[del] * roomScale + modulationSamples * delayMod;
+                delayOutputMatrix[channel][del] = delays[del].popSample(channel, delay);
 
                 // load delay data from matrix to buffer for plugin output
                 channelData[sample] += delayOutputMatrix[channel][del]; // / delayCount;
@@ -238,10 +240,7 @@ ReverbProcessorParameters& GeneralizedFDN::getParameters()
 void GeneralizedFDN::setParameters(const ReverbProcessorParameters& params)
 {
     if (!(params == parameters))
-    {
         parameters = params;
-        parameters.roomSize = scale(parameters.roomSize, 0.0f, 1.0f, 0.25f, 1.75f);
-    }
 }
 
 //===================================================================
